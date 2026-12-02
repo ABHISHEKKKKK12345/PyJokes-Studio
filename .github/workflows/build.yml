@@ -1,0 +1,29 @@
+name: Build standalone apps
+
+# Manual trigger: builds an unsigned PyInstaller bundle per OS and uploads it as a workflow artifact.
+on:
+  workflow_dispatch:
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Qt runtime libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0
+      - run: pip install -e ".[build]"
+      - run: pyinstaller --noconfirm packaging/pyjokes-studio.spec
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PyJokesStudio-${{ runner.os }}
+          path: dist/
