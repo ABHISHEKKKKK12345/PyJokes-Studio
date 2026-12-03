@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import random
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -22,6 +23,7 @@ from pyjokes_studio.core.paths import AppPaths  # noqa: E402
 from pyjokes_studio.core.settings import Settings, SettingsStore  # noqa: E402
 from pyjokes_studio.core.storage import Store  # noqa: E402
 from pyjokes_studio.gui.main_window import MainWindow  # noqa: E402
+from pyjokes_studio.gui.pages.daily import DailyPage  # noqa: E402
 from pyjokes_studio.gui.pages.discover import DiscoverPage  # noqa: E402
 from pyjokes_studio.gui.state import AppState  # noqa: E402
 from pyjokes_studio.gui.theme import load_fonts, mono_family  # noqa: E402
@@ -32,7 +34,9 @@ OUT = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     app = QApplication(sys.argv[:1])
-    tmp = Path(tempfile.mkdtemp(prefix="pjs-shots-"))
+    # Fixed location so the path shown on the Settings page is identical on every run.
+    tmp = Path(tempfile.gettempdir()) / "pyjokes-studio-shots"
+    shutil.rmtree(tmp, ignore_errors=True)
     paths = AppPaths(tmp / "data", tmp / "logs")
     paths.ensure()
 
@@ -54,10 +58,16 @@ def main() -> int:
     settings_store = SettingsStore(paths.settings_file)
     state = AppState(catalog, store, settings_store, Settings(theme="dark"))
     window = MainWindow(state, paths, load_fonts(), mono_family())
-    # Deterministic Discover joke.
+    # MainWindow has already shown one (unseeded) joke, so restart Discover with a seeded RNG and
+    # pin Daily to a fixed date: the screenshots are then byte-for-byte reproducible.
     discover = window.pages["discover"]
-    assert isinstance(discover, DiscoverPage)
+    daily = window.pages["daily"]
+    assert isinstance(discover, DiscoverPage) and isinstance(daily, DailyPage)
     discover._rng = random.Random(11)  # noqa: SLF001
+    discover._trail.clear()  # noqa: SLF001
+    discover._pos = -1  # noqa: SLF001
+    discover.new_joke()
+    daily._today = dt.date(2026, 1, 15)  # noqa: SLF001
 
     window.resize(1280, 800)
     window.show()
