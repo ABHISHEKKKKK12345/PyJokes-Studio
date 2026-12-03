@@ -5,9 +5,17 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,6 +30,7 @@ jobs:
 
   test:
     needs: quality
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -36,12 +45,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - name: Qt runtime libraries (Linux)
+      - name: Qt runtime libraries (Linux, headless)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0
       - run: pip install -e ".[dev]"
       - run: pytest --cov --cov-report=term-missing
+      # `python -m` (a console process) rather than the `pyjokes-studio` launcher: on Windows the
+      # launcher is a GUI-subsystem executable whose exit code and stdout are unreliable in CI.
       - name: Headless application smoke test
-        run: pyjokes-studio --self-test
+        run: python -m pyjokes_studio --self-test

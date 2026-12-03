@@ -54,10 +54,11 @@ cd pyjokes-studio
 python -m venv .venv
 source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e .
-pyjokes-studio                   # or: python -m pyjokes_studio
+python -m pyjokes_studio         # or the launcher: pyjokes-studio
 ```
 
-Linux needs the standard Qt runtime libraries; see [docs/BUILDING.md](docs/BUILDING.md).
+**Linux:** Qt's X11 plugin needs `libxcb-cursor0` (`sudo apt install libxcb-cursor0` on Debian/Ubuntu); without it the app aborts
+at start-up. Details and other distributions: [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Usage
 
@@ -65,7 +66,7 @@ Linux needs the standard Qt runtime libraries; see [docs/BUILDING.md](docs/BUILD
 * Change language or category at the top of *Discover*; the choice is remembered.
 * Star a joke to keep it; open *Favourites* → **Export…** and choose a format by file extension.
 * In *Library*, type several words to narrow results (all words must match).
-* Command line: `pyjokes-studio --version`, `--verbose`, `--self-test` (headless smoke test).
+* Command line: `python -m pyjokes_studio --version | --verbose | --self-test` (headless smoke test; on Windows prefer `python -m` because the `pyjokes-studio` launcher has no console).
 
 ## Standalone builds (`.exe`, Linux, macOS)
 
@@ -77,7 +78,8 @@ pyinstaller --noconfirm packaging/pyjokes-studio.spec
 ```
 
 PyInstaller does not cross-compile, so build on each target OS. Output: `dist/PyJokesStudio/PyJokesStudio.exe`
-(Windows), `dist/PyJokesStudio/PyJokesStudio` (Linux), `dist/PyJokes Studio.app` (macOS).
+(Windows, windowed: no console output), `dist/PyJokesStudio/PyJokesStudio` (Linux), `dist/PyJokes Studio.app` (macOS, unsigned).
+Verify a build with `PyJokesStudio --self-test` (set `QT_QPA_PLATFORM=offscreen` on Linux/macOS).
 
 ## Architecture
 
@@ -128,24 +130,28 @@ python scripts/capture_screenshots.py   # regenerate docs/screenshots
 
 ### Verification status (honest report)
 
-What was **actually executed** during development, on **Linux (Ubuntu 24, x86-64), Python 3.12.3, PySide6 6.12.1, pyjokes 0.8.3**, using Qt's `offscreen` platform:
+Full details, findings and residual risks: [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+**Actually executed** on **Linux x86-64 (Ubuntu 24.04 container)** with Qt's `offscreen` platform, in fresh virtual environments
+installed from `pyproject.toml` (PySide6-Essentials 6.12.1, pyjokes 0.8.3):
 
 | Check | Result |
 |---|---|
-| `pytest` (unit + headless GUI tests) | 87 passed |
-| Coverage (branch, `--cov`) | 96.1 % (threshold 90 %) |
-| `ruff check` / `ruff format` | clean |
-| `mypy --strict` | no issues in 24 files |
-| `bandit -r src` | no issues |
-| `pyinstaller` build on Linux, then `PyJokesStudio --self-test` and `--version` on the bundle | passed |
+| `pytest` on **Python 3.10.20, 3.12.3 and 3.13.14** | 330 passed on each |
+| Branch coverage (`--cov`, threshold 90 %) | 97.20 % (identical on all three) |
+| `ruff format --check` / `ruff check` | clean (39 files) |
+| `mypy` (strict) | no issues in 24 source files |
+| `bandit -r src` | 0 issues |
+| `python -m pyjokes_studio --self-test` | passed on 3.10, 3.12, 3.13 |
+| PyInstaller build (3.12) + frozen `--self-test` and `--version` | passed; fonts and `pyjokes` confirmed inside the bundle |
+| `actionlint` 1.7.12 on both workflows | passed (static check only) |
 
-What was **not** executed (no access to these environments), so it is unverified:
+**Not executed (unverified):**
 
-* Windows 10/11 and macOS (including Apple Silicon): the code avoids OS-specific APIs and PySide6 supports them, but no test run or build was done there.
-* Python 3.10, 3.11 and 3.13 (3.10 is the declared minimum).
-* The GitHub Actions workflows in `.github/workflows/` have **never been run**; the matrix and Linux apt package list are untested.
-* Running against a real display/window system and real fonts-on-screen behaviour on Windows/macOS; screenshots come from the offscreen renderer.
-* The PyInstaller Windows `.exe` and macOS `.app` builds, and `--onefile` mode.
+* Windows 10/11 and macOS, including Apple Silicon: no test run, no build. The code avoids OS-specific APIs and PySide6 supports these platforms, but that is an expectation, not a result.
+* The GitHub Actions workflows have **never run** on GitHub; the matrix, runner images and package names are untested there.
+* A real window on a real display (X11/Wayland/Windows/macOS). All GUI tests and screenshots use the offscreen renderer.
+* PyInstaller bundles for Windows and macOS, signing/notarisation, `--onefile`, and other Linux distributions or glibc versions.
 
 ## Contributing
 
