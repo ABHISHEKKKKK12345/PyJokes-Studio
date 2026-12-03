@@ -102,7 +102,12 @@ class AppState(QObject):
     # ----------------------------------------------------------------- settings
     def update_settings(self, **changes: str) -> None:
         """Apply, validate and persist settings changes; always keeps the app usable."""
-        codes = {lang.code for lang in self.catalog.languages()}
+        codes: set[str] | None
+        try:
+            codes = {lang.code for lang in self.catalog.languages()}
+        except StudioError as exc:
+            self.report(exc, "update_settings")
+            codes = None
         new = self.settings.with_changes(**changes).validated(codes)
         if new == self.settings:
             return

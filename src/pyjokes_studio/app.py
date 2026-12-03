@@ -86,17 +86,17 @@ def run(argv: Sequence[str] | None = None) -> int:
         return 2
 
     from pyjokes_studio.core.catalog import JokeCatalog
-    from pyjokes_studio.core.logging_setup import configure_logging
+    from pyjokes_studio.core.logging_setup import configure_logging, shutdown_logging
     from pyjokes_studio.core.paths import AppPaths, resolve_paths
     from pyjokes_studio.core.settings import SettingsStore
     from pyjokes_studio.core.storage import Store
     from pyjokes_studio.gui.main_window import MainWindow
     from pyjokes_studio.gui.state import AppState
-    from pyjokes_studio.gui.theme import load_fonts, mono_family
+    from pyjokes_studio.gui.theme import BUNDLED_SANS, load_fonts, mono_family
 
     tmp: tempfile.TemporaryDirectory[str] | None = None
     if args.self_test:
-        tmp = tempfile.TemporaryDirectory(prefix="pyjokes-selftest-")
+        tmp = tempfile.TemporaryDirectory(prefix="pyjokes-selftest-", ignore_cleanup_errors=True)
         root = Path(tmp.name)
         paths = AppPaths(data_dir=root / "data", log_dir=root / "logs")
     else:
@@ -113,38 +113,48 @@ def run(argv: Sequence[str] | None = None) -> int:
     configure_logging(log_file, verbose=args.verbose)
     log.info("Starting %s %s", APP_NAME, __version__)
 
-    app = QApplication.instance() or QApplication(sys.argv[:1])
-    if not isinstance(app, QApplication):  # pragma: no cover - defensive
-        return _fatal("A non-widget Qt application is already running.")
-    app.setApplicationName(APP_NAME)
-    app.setApplicationVersion(__version__)
-    app.setOrganizationName("Abhishek Srivastava")
-    _install_excepthook()
-
+    store: Store | None = None
     try:
-        catalog = JokeCatalog()
-        languages = catalog.languages()
-        store = Store.open(paths.database)
-    except StudioError as exc:
-        return _fatal(exc.user_message)
+        app = QApplication.instance() or QApplication(sys.argv[:1])
+        if not isinstance(app, QApplication):  # pragma: no cover - defensive
+            return _fatal("A non-widget Qt application is already running.")
+        app.setApplicationName(APP_NAME)
+        app.setApplicationVersion(__version__)
+        app.setOrganizationName("Abhishek Srivastava")
+        _install_excepthook()
 
-    settings_store = SettingsStore(paths.settings_file)
-    settings = settings_store.load({lang.code for lang in languages})
-    state = AppState(catalog, store, settings_store, settings)
-    window = MainWindow(state, paths, load_fonts(), mono_family())
+        try:
+            catalog = JokeCatalog()
+            languages = catalog.languages()
+            store = Store.open(paths.database)
+        except StudioError as exc:
+            return _fatal(exc.user_message)
 
-    try:
+        settings_store = SettingsStore(paths.settings_file)
+        settings = settings_store.load({lang.code for lang in languages})
+        state = AppState(catalog, store, settings_store, settings)
+        sans = load_fonts()
+        window = MainWindow(state, paths, sans, mono_family())
+
         if args.self_test:
+            if sans != BUNDLED_SANS:
+                # Catches packaging mistakes where assets/fonts was not included in a build.
+                return _fatal(f"Bundled font '{BUNDLED_SANS}' failed to load (got '{sans}').")
             window.show()
             for key in window.pages:
                 window.navigate(key)
             app.processEvents()
-            print(f"{APP_NAME} {__version__} self-test passed ({len(languages)} languages).")
+            print(
+                f"{APP_NAME} {__version__} self-test passed "
+                f"({len(languages)} languages, font {sans})."
+            )
             return 0
         window.show()
         return app.exec()
     finally:
-        store.close()
+        if store is not None:
+            store.close()
+        shutdown_logging()  # release the log file before any temp-profile deletion (Windows)
         if tmp is not None:
             tmp.cleanup()
 

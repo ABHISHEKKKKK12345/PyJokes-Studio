@@ -11,6 +11,14 @@ _FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
 _ROOT = "pyjokes_studio"
 
 
+def shutdown_logging() -> None:
+    """Close and detach all handlers (releases the log file; needed to delete it on Windows)."""
+    logger = logging.getLogger(_ROOT)
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+        handler.close()
+
+
 def configure_logging(log_file: Path | None, *, verbose: bool = False) -> logging.Logger:
     """Configure the package logger. Falls back to stderr if the file is unusable."""
     logger = logging.getLogger(_ROOT)

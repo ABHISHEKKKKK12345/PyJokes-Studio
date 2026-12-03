@@ -71,6 +71,12 @@ class Store:
             raise StorageError(f"Cannot create data folder: {exc.strerror or exc}") from exc
         try:
             return cls(cls._connect(path), clock)
+        except sqlite3.OperationalError as exc:
+            # Locked by another instance, read-only, permission denied, path is a folder, ...
+            # The file itself may be perfectly healthy, so it must NEVER be moved aside here.
+            raise StorageError(
+                f"The database could not be opened (is another copy of the app using it?): {exc}"
+            ) from exc
         except sqlite3.DatabaseError as exc:
             backup = path.with_name(f"{path.name}.corrupt-{dt.datetime.now():%Y%m%d%H%M%S}")
             log.error("Database %s is unusable (%s); moving to %s", path, exc, backup)
@@ -98,8 +104,11 @@ class Store:
                     raise sqlite3.DatabaseError("unrecognised database layout")
             elif version != SCHEMA_VERSION:
                 raise sqlite3.DatabaseError(f"unsupported schema version {version}")
-            conn.execute("SELECT count(*) FROM favourites").fetchone()
-            conn.execute("SELECT count(*) FROM history").fetchone()
+            try:
+                conn.execute("SELECT count(*) FROM favourites").fetchone()
+                conn.execute("SELECT count(*) FROM history").fetchone()
+            except sqlite3.OperationalError as exc:  # tables missing => damaged, not "busy"
+                raise sqlite3.DatabaseError(f"incomplete schema: {exc}") from exc
         except sqlite3.Error:
             conn.close()
             raise
@@ -174,10 +183,15 @@ class Store:
                 "SELECT joke_id, text, language, category, viewed_at FROM history ORDER BY id DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-        return [
-            HistoryEntry(Joke(r[0], r[1], r[2], r[3]), dt.datetime.fromisoformat(r[4]))
-            for r in rows
-        ]
+        entries: list[HistoryEntry] = []
+        for r in rows:
+            try:
+                viewed = dt.datetime.fromisoformat(r[4])
+            except ValueError:
+                log.warning("Skipping history row with invalid timestamp %r", r[4])
+                continue
+            entries.append(HistoryEntry(Joke(r[0], r[1], r[2], r[3]), viewed))
+        return entries
 
     def clear_history(self) -> None:
         with self._tx() as c:
@@ -196,9 +210,13 @@ class Store:
             favs = c.execute("SELECT count(*) FROM favourites").fetchone()[0]
             seen = c.execute("SELECT count(DISTINCT joke_id) FROM history").fetchone()[0]
             views = c.execute("SELECT count(*) FROM history").fetchone()[0]
-            days = [
-                dt.date.fromisoformat(r[0]) for r in c.execute("SELECT DISTINCT day FROM history")
-            ]
+            raw_days = [r[0] for r in c.execute("SELECT DISTINCT day FROM history")]
+        days: list[dt.date] = []
+        for raw in raw_days:
+            try:
+                days.append(dt.date.fromisoformat(raw))
+            except (ValueError, TypeError):
+                log.warning("Ignoring history row with invalid day %r", raw)
         return Stats(favs, seen, views, compute_streak(days, self._clock().date()))
 
 

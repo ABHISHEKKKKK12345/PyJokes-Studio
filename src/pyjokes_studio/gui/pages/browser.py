@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRect, QSize, Qt
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
 
 from pyjokes_studio.core.catalog import LANGUAGE_NAMES, matches_query, tokenize
 from pyjokes_studio.core.errors import StudioError
-from pyjokes_studio.core.export import FORMATS, export_jokes
+from pyjokes_studio.core.export import FORMATS, export_jokes, extension_from_filter
 from pyjokes_studio.core.models import Joke
 from pyjokes_studio.gui.icons import make_icon
 from pyjokes_studio.gui.state import AppState
@@ -47,10 +48,15 @@ ROW_HEIGHT = 84
 
 
 class JokeDelegate(QStyledItemDelegate):
-    def __init__(self, state: AppState, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        state: AppState,
+        is_favourite: Callable[[Joke], bool],
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.state = state
-        self._star_cache: dict[str, object] = {}
+        self._is_favourite = is_favourite  # cached lookup: painting must never hit the database
 
     def sizeHint(  # noqa: N802
         self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
@@ -108,7 +114,7 @@ class JokeDelegate(QStyledItemDelegate):
         )
         painter.drawText(rect.left() + 14, rect.bottom() - 9, meta)
 
-        if self.state.is_favourite(joke):
+        if self._is_favourite(joke):
             icon = make_icon("star_filled", pal.accent, 16)
             icon.paint(painter, QRect(rect.right() - 28, rect.top() + 10, 16, 16))
         painter.restore()
@@ -143,6 +149,7 @@ class BrowserPage(QWidget):
         self.setObjectName("Page")
         self.state = state
         self.mode = mode
+        self._fav_ids: set[str] = set()
         title, subtitle = MODES[mode]
 
         root = QVBoxLayout(self)
@@ -193,7 +200,7 @@ class BrowserPage(QWidget):
         self.list = QListWidget()
         self.list.setMouseTracking(True)
         self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
-        self.list.setItemDelegate(JokeDelegate(state, self.list))
+        self.list.setItemDelegate(JokeDelegate(state, lambda j: j.id in self._fav_ids, self.list))
         self.list.currentItemChanged.connect(self._selection_changed)
         ll.addWidget(self.list, 1)
         ll.addWidget(self.count_label)
@@ -237,7 +244,14 @@ class BrowserPage(QWidget):
             and (cat is None or j.category == cat)
         ]
 
+    def _refresh_fav_ids(self) -> None:
+        try:
+            self._fav_ids = self.state.store.favourite_ids()
+        except StudioError as exc:
+            self.state.report(exc, "favourite ids")
+
     def reload(self, *_: object, keep: str | None = None) -> None:
+        self._refresh_fav_ids()
         if keep is None:
             current = self.view.joke()
             keep = current.id if current else None
@@ -266,7 +280,7 @@ class BrowserPage(QWidget):
             }[self.mode]
             self.view.set_joke(None, empty)
         if self.mode == "favourites":
-            self.export_btn.setEnabled(total > 0 or bool(self.state.store.favourite_ids()))
+            self.export_btn.setEnabled(total > 0 or bool(self._fav_ids))
         if self.mode == "history":
             self.clear_btn.setEnabled(total > 0)
 
@@ -282,13 +296,22 @@ class BrowserPage(QWidget):
                 self.list.setCurrentRow(min(row, self.list.count() - 1))
                 self._selection_changed()
         else:
+            self._refresh_fav_ids()
             self.list.viewport().update()
 
     # ----------------------------------------------------------------- actions
     def _choose_export_path(self) -> Path | None:
         filters = ";;".join(f"{label} (*{ext})" for ext, label in FORMATS.items())
-        name, _ = QFileDialog.getSaveFileName(self, "Export favourites", "favourites.json", filters)
-        return Path(name) if name else None
+        name, selected = QFileDialog.getSaveFileName(
+            self, "Export favourites", "favourites.json", filters
+        )
+        if not name:
+            return None
+        path = Path(name)
+        if path.suffix.lower() not in FORMATS:
+            # No (or an unknown) extension typed: honour the format chosen in the dialog.
+            path = path.with_name(path.name + extension_from_filter(selected))
+        return path
 
     def export_favourites(self) -> None:
         try:

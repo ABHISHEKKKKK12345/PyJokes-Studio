@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from PySide6 import __version__ as pyside_version
@@ -26,10 +27,8 @@ from pyjokes_studio.gui.widgets import (
 
 def _pyjokes_version() -> str:
     try:
-        from importlib.metadata import version
-
         return version("pyjokes")
-    except Exception:  # noqa: BLE001 - purely informational
+    except PackageNotFoundError:
         return "unknown"
 
 

@@ -21,6 +21,14 @@ FORMATS: dict[str, str] = {
 }
 
 
+def extension_from_filter(selected_filter: str) -> str:
+    """``"CSV (spreadsheet) (*.csv)"`` -> ``".csv"``; unknown/empty input -> ``".json"``."""
+    for ext in FORMATS:
+        if f"*{ext}" in selected_filter:
+            return ext
+    return ".json"
+
+
 def render(jokes: Sequence[Joke], fmt: str) -> str:
     """Render jokes in ``fmt`` (a key of :data:`FORMATS`, e.g. ``".md"``)."""
     if fmt == ".json":
@@ -67,8 +75,9 @@ def export_jokes(jokes: Sequence[Joke], path: Path) -> Path:
             tmp_name = tmp.name
             tmp.write(content)
         Path(tmp_name).replace(path)
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         if tmp_name:
             Path(tmp_name).unlink(missing_ok=True)
-        raise ExportError(f"Could not write {path.name}: {exc.strerror or exc}") from exc
+        reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else exc
+        raise ExportError(f"Could not write {path.name}: {reason}") from exc
     return path
