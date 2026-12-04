@@ -15,3 +15,6 @@ Hardening from the final audit (see PROJECT_STATUS.md):
 * `--self-test` now verifies bundled resources and releases the log file before cleanup (Windows-safe).
 * CI: reliable Windows smoke test, least-privilege permissions, timeouts, tar.gz build artifacts.
 * Documented the Linux `libxcb-cursor0` requirement.
+* **Fixed the bundled font licence:** `OFL.txt` previously belonged to a different font. It now carries the Hanken Grotesk copyright notice
+  embedded in the font files plus the official OFL 1.1 text. Added `SHA256SUMS`, `THIRD_PARTY_NOTICES.md`, README credit, and an automated
+  font/licence consistency check (script, tests and CI step).

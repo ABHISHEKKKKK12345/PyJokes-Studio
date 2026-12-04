@@ -21,6 +21,7 @@ Scope: the whole repository. GUI design, features and architecture were delibera
 | 9 | Medium | CI used the GUI-subsystem launcher for the Windows smoke test (unreliable exit code/stdout); no `permissions`, timeouts or concurrency control; build artifacts were zipped (loses executable bits and macOS symlinks). | `python -m pyjokes_studio --self-test`; least-privilege permissions; timeouts; `tar.gz` artifacts; Linux/macOS bundle smoke tests. A YAML error I introduced in the new macOS step was caught by `actionlint` and fixed. | `actionlint` clean (static only) |
 | 10 | Medium (docs) | README/BUILDING called `libxcb-cursor0` "commonly required". **Measured:** without it the Linux app aborts at start-up (`ldd` shows the unresolved dependency; Qt prints a platform-plugin error). Also: Windows launcher has no console; `--onefile` text was vague. | Docs corrected; one-file command provided and clearly marked untested. | n/a (documentation) |
 | 11 | Low | Housekeeping: stray empty directories literally named `{core,gui,assets/` and `tests/{core,gui}` (from an early shell brace-expansion mistake); dead `_star_cache` attribute; two over-broad `except Exception` handlers. | Removed / narrowed (`PackageNotFoundError`). The remaining broad handlers are the logged last-resort crash dialog and `pyjokes` loading (wrapped as `CatalogError`). | n/a |
+| 12 | **High (legal/attribution)** | **Wrong font licence file.** `assets/fonts/OFL.txt` was the licence of a *different* font (Press Start 2P, "Copyright 2012 The Press Start 2P Project Authors") next to the four Hanken Grotesk files. It came byte-for-byte from the PyPI package `font-hanken-grotesk` 0.0.2, which I copied without reading; my earlier checks only confirmed the file *existed* in the wheel. Found by the project owner after the first audit. | Replaced with the official SIL OFL 1.1 text under the copyright line embedded in the font files themselves (`Copyright (c) 2018, Alfredo Marco Pradil (hello@hanken.co), with Font Name Hanken Grotesk.`). Added `SHA256SUMS`, `THIRD_PARTY_NOTICES.md` and a README credit. See "Font licensing correction" below. | `scripts/check_font_licence.py` + `tests/test_font_licensing.py` (21 tests) |
 
 **Do the regression tests really catch the bugs?** They were run against the pre-audit source (git `HEAD`, plus two empty stub helpers
 so the new test modules could import): **60 failed, 1 error, 183 passed** of 244 regression cases. The passing ones cover behaviour
@@ -34,17 +35,33 @@ Environment: Linux x86-64 (Ubuntu 24.04 container, root), Qt `offscreen` platfor
 
 | Check | Result |
 |---|---|
-| pytest, Python 3.12.3 / 3.10.20 / 3.13.14 | **330 passed** each (previously 87; +243 regression/edge tests) |
+| pytest, Python 3.12.3 / 3.10.20 / 3.13.14 | **351 passed** each (original delivery: 87) |
 | Coverage (branch) | **97.20 %** on each version (gate: 90 %) |
-| `ruff format --check`, `ruff check` | clean, 39 files |
+| `ruff format --check`, `ruff check` | clean, 41 files |
 | `mypy` strict | no issues, 24 source files |
 | `bandit -r src` | 0 issues, 2256 lines scanned |
 | Start-up / smoke test `python -m pyjokes_studio --self-test` | passed on 3.10, 3.12, 3.13 (8 languages, bundled font loaded) |
-| PyInstaller (3.12, Essentials-only venv) | built (155 MB); `assets/fonts` (4 `.otf` + `OFL.txt`) and `pyjokes` present in bundle; frozen `--self-test` exit 0; frozen `--version` exit 0 |
+| PyInstaller (3.12, Essentials-only venv) | built (155 MB); `assets/fonts` (4 `.otf`, `OFL.txt`, `SHA256SUMS`), `THIRD_PARTY_NOTICES.md` and `pyjokes` present in bundle; font-licence validator passes on the bundle's own copy; frozen `--self-test` exit 0 and `--version` exit 0 |
 | `actionlint` 1.7.12 | both workflows pass |
-| `python -m build` (wheel + sdist) | built; wheel has 34 files incl. 4 fonts, `OFL.txt`, `LICENSE`, `gui_scripts` entry point; no caches/tests in wheel; no artifacts in sdist; wheel installed into a pristine venv: `pyjokes-studio --self-test` and `python -m pyjokes_studio --self-test` both exit 0 |
+| `python -m build` (wheel + sdist), rebuilt after the correction | built; wheel (36 files) and sdist (68 files) contain the corrected `OFL.txt` (line 1 = Alfredo Marco Pradil notice, 0 mentions of the other font), `SHA256SUMS`, `THIRD_PARTY_NOTICES.md`, 4 fonts byte-identical to the repository; validator passes on both extracted packages; wheel `dist-info` has `LICENSE`; no caches/tests in wheel; wheel installed into a pristine venv: launcher and `python -m` `--self-test` both exit 0 |
+| `python scripts/check_font_licence.py` | passes on source tree, extracted wheel, extracted sdist and PyInstaller bundle; **fails (exit 1) on the original defective `OFL.txt` restored from git history**, naming both the copyright mismatch and the reserved name `Press Start 2P` |
 
-The 3.10/3.13 runs preceded the final documentation and workflow-only edits; no source file changed afterwards.
+All three Python versions were re-run after the font-licence correction, so every figure above reflects the final tree (documentation edits after the runs were re-checked with the font tests and validator).
+
+### Font licensing correction (finding 12)
+
+**What was wrong.** The licence file next to the fonts named another font's authors. The four font files are Hanken Grotesk; the copy of
+`OFL.txt` that came with the PyPI package they were taken from was the Press Start 2P licence.
+
+**How the correct text was established (all executed):**
+
+* *Licence body:* the SIL OFL 1.1 body in Hanken Grotesk's upstream repository (`marcologous/hanken-grotesk`), in `google/fonts` (`ofl/hankengrotesk/OFL.txt`) and in the faulty file is identical after whitespace normalisation (the two official sources verified by SHA-256). Only the copyright header of the faulty file was wrong.
+* *Copyright line for these exact files:* each of the four `.otf` files embeds the same notice in its name table (ID 13): `Copyright (c) 2018, Alfredo Marco Pradil (hello@hanken.co), with Font Name Hanken Grotesk.` The new `OFL.txt` begins with that line, copied programmatically from the fonts. The upstream project's `AUTHORS.txt` lists the same author and its README states OFL 1.1.
+* *Why not Google Fonts' header:* upstream and Google Fonts now carry "Copyright 2021/2023 The Hanken Grotesk Project Authors", which belongs to newer font versions (3.x). The bundled files are version 1.031 (2018), so their own notice is used.
+
+**Residual provenance limitation (not hidden):** the four bundled files are **not byte-identical to any of the 504 font blobs in upstream's git history**, so they cannot be tied to a specific upstream commit. Their authorship and licence rest on their embedded notice, the PyPI package's metadata (`SIL OFL 1.1`) and the upstream author list. If you want fully hash-verifiable provenance, the alternative is to switch to the official upstream v3.x files and their `OFL.txt`; that was **not** done here because it would change the rendered typography and the screenshots.
+
+**Safeguards added:** `SHA256SUMS` (a font cannot be swapped or edited unnoticed), `scripts/check_font_licence.py` (embedded notice ↔ `OFL.txt` ↔ pinned official OFL text ↔ manifest ↔ README/notices), 21 regression tests, and a CI step in the `quality` job.
 
 ### Not verified
 

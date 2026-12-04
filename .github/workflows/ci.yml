@@ -27,6 +27,8 @@ jobs:
       - run: ruff check src tests scripts
       - run: mypy
       - run: bandit -q -r src
+      - name: Bundled font / licence consistency
+        run: python scripts/check_font_licence.py
 
   test:
     needs: quality

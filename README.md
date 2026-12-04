@@ -101,7 +101,7 @@ src/pyjokes_studio/
 │   ├── widgets.py        # JokeView, StudioButton, Toast, StatTile, …
 │   ├── main_window.py    # sidebar, shortcuts, toasts, theming
 │   └── pages/            # discover, daily, browser (library/favourites/history), settings
-├── assets/fonts/         # Hanken Grotesk (SIL OFL 1.1, licence included)
+├── assets/fonts/         # Hanken Grotesk (SIL OFL 1.1) + OFL.txt + SHA256SUMS
 └── app.py                # bootstrap, error boundary, CLI
 ```
 
@@ -137,13 +137,15 @@ installed from `pyproject.toml` (PySide6-Essentials 6.12.1, pyjokes 0.8.3):
 
 | Check | Result |
 |---|---|
-| `pytest` on **Python 3.10.20, 3.12.3 and 3.13.14** | 330 passed on each |
+| `pytest` on **Python 3.10.20, 3.12.3 and 3.13.14** | 351 passed on each |
 | Branch coverage (`--cov`, threshold 90 %) | 97.20 % (identical on all three) |
-| `ruff format --check` / `ruff check` | clean (39 files) |
+| `ruff format --check` / `ruff check` | clean (41 files) |
 | `mypy` (strict) | no issues in 24 source files |
 | `bandit -r src` | 0 issues |
 | `python -m pyjokes_studio --self-test` | passed on 3.10, 3.12, 3.13 |
-| PyInstaller build (3.12) + frozen `--self-test` and `--version` | passed; fonts and `pyjokes` confirmed inside the bundle |
+| PyInstaller build (3.12) + frozen `--self-test` and `--version` | passed; fonts, `OFL.txt`, `SHA256SUMS`, third-party notices and `pyjokes` confirmed inside the bundle |
+| `python scripts/check_font_licence.py` (source tree, wheel, sdist and the PyInstaller bundle) | passed on all four |
+| `python -m build` wheel + sdist | built; contents inspected; wheel installed in a pristine venv and smoke-tested |
 | `actionlint` 1.7.12 on both workflows | passed (static check only) |
 
 **Not executed (unverified):**
@@ -160,9 +162,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and pull requests are welcom
 ## Licence & credits
 
 * PyJokes Studio is released under the [MIT Licence](LICENSE), © 2026 Abhishek Srivastava.
-* Jokes come from the third-party [`pyjokes`](https://pypi.org/project/pyjokes/) package, which is a separate project with its own licence.
-* Bundled font: Hanken Grotesk, SIL Open Font License 1.1 (see `src/pyjokes_studio/assets/fonts/OFL.txt`).
-* Qt is used via PySide6 (LGPL); see the PySide6 documentation for redistribution obligations when shipping binaries.
+* Jokes come from the third-party [`pyjokes`](https://pypi.org/project/pyjokes/) package (BSD-3-Clause), a separate project.
+* Bundled font: **Hanken Grotesk**, Copyright (c) 2018, Alfredo Marco Pradil (hello@hanken.co), licensed under the
+  [SIL Open Font License 1.1](src/pyjokes_studio/assets/fonts/OFL.txt). The font files are unmodified.
+* Qt is used via PySide6 (LGPL-3.0 / GPL); see the PySide6 documentation for redistribution obligations when shipping binaries.
+* Full inventory, provenance details and licences of all third-party material: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+  `python scripts/check_font_licence.py` verifies that the bundled fonts, `OFL.txt` and these notices stay consistent.
 
 ## Maintainer
 

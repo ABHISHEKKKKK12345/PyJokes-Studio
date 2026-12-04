@@ -9,7 +9,10 @@ ASSETS = ROOT / "src" / "pyjokes_studio" / "assets"
 a = Analysis(  # noqa: F821
     [str(ROOT / "scripts" / "launcher.py")],
     pathex=[str(ROOT / "src")],
-    datas=[(str(ASSETS), "pyjokes_studio/assets")],
+    datas=[
+        (str(ASSETS), "pyjokes_studio/assets"),  # fonts + OFL.txt + SHA256SUMS
+        (str(ROOT / "THIRD_PARTY_NOTICES.md"), "pyjokes_studio/assets"),
+    ],
     hiddenimports=["pyjokes"],
     excludes=["PySide6.QtWebEngineCore", "PySide6.QtQml", "PySide6.QtQuick", "tkinter"],
 )
