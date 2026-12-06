@@ -29,6 +29,7 @@ produced it, because that is the audience.
 | **History** | Last 1,000 views with timestamps; searchable; clearable. |
 | **Copy as code comment** | Copies a joke wrapped in `#`, `//`, `/* */`, `--`, `<!-- -->` or a Python docstring, ready to paste into source code. |
 | **Themes** | Dark, light, or follow the operating system. |
+| **Responsive window** | Opens at about 90 % of the available screen area (the taskbar is excluded), centred and fully on screen; the minimum size adapts to small displays; pages scroll only when they genuinely do not fit. Works at any display scaling (100 %, 125 %, 150 %, 200 %…). |
 | **Languages** | Every `pyjokes` language that contains jokes (8 with `pyjokes` 0.8.3: Čeština, Deutsch, English, Español, Italiano, Magyar, Polski, Русский). Categories: neutral and Chuck Norris. |
 | **Keyboard** | `Ctrl+1…6` pages · `Ctrl+N` new joke · `Ctrl+D` favourite · `Ctrl+J` copy · `Ctrl+Shift+J` copy as comment. |
 
@@ -137,10 +138,10 @@ installed from `pyproject.toml` (PySide6-Essentials 6.12.1, pyjokes 0.8.3):
 
 | Check | Result |
 |---|---|
-| `pytest` on **Python 3.10.20, 3.12.3 and 3.13.14** | 351 passed on each |
-| Branch coverage (`--cov`, threshold 90 %) | 97.20 % (identical on all three) |
-| `ruff format --check` / `ruff check` | clean (41 files) |
-| `mypy` (strict) | no issues in 24 source files |
+| `pytest` on **Python 3.10.20, 3.12.3 and 3.13.14** | 919 passed on each |
+| Branch coverage (`--cov`, threshold 90 %) | 97.30 % (identical on all three) |
+| `ruff format --check` / `ruff check` | clean (45 files) |
+| `mypy` (strict) | no issues in 26 source files |
 | `bandit -r src` | 0 issues |
 | `python -m pyjokes_studio --self-test` | passed on 3.10, 3.12, 3.13 |
 | PyInstaller build (3.12) + frozen `--self-test` and `--version` | passed; fonts, `OFL.txt`, `SHA256SUMS`, third-party notices and `pyjokes` confirmed inside the bundle |
@@ -152,7 +153,7 @@ installed from `pyproject.toml` (PySide6-Essentials 6.12.1, pyjokes 0.8.3):
 
 * Windows 10/11 and macOS, including Apple Silicon: no test run, no build. The code avoids OS-specific APIs and PySide6 supports these platforms, but that is an expectation, not a result.
 * The GitHub Actions workflows have **never run** on GitHub; the matrix, runner images and package names are untested there.
-* A real window on a real display (X11/Wayland/Windows/macOS). All GUI tests and screenshots use the offscreen renderer.
+* A real window on a real display (X11/Wayland/Windows/macOS). All GUI tests and screenshots use the offscreen renderer. In particular the Windows taskbar/title-bar behaviour is verified with simulated screen sizes, work areas and frame sizes (and real Qt scale factors 1, 1.25, 1.5 and 2 on the offscreen screen), **not on a real Windows machine**.
 * PyInstaller bundles for Windows and macOS, signing/notarisation, `--onefile`, and other Linux distributions or glibc versions.
 
 ## Contributing

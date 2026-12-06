@@ -199,6 +199,8 @@ class BrowserPage(QWidget):
         ll.setSpacing(6)
         self.list = QListWidget()
         self.list.setMouseTracking(True)
+        # Rows elide long text: sideways scrolling is never useful, and the bar looked out of place.
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.list.setItemDelegate(JokeDelegate(state, lambda j: j.id in self._fav_ids, self.list))
         self.list.currentItemChanged.connect(self._selection_changed)

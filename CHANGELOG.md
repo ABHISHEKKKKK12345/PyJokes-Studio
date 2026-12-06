@@ -15,6 +15,11 @@ Hardening from the final audit (see PROJECT_STATUS.md):
 * `--self-test` now verifies bundled resources and releases the log file before cleanup (Windows-safe).
 * CI: reliable Windows smoke test, least-privilege permissions, timeouts, tar.gz build artifacts.
 * Documented the Linux `libxcb-cursor0` requirement.
+* **Responsive window sizing:** the window now opens at about 90 % of the screen's available area (taskbar excluded), centred and
+  fully on screen, instead of a fixed 1240×800 that overflowed laptop screens (for example 1920×1080 at 125 % scaling). The minimum size
+  adapts to the screen. Every page and the sidebar scroll only when their content genuinely does not fit, so nothing is clipped at any
+  size or display scaling. Combo boxes can now shrink on narrow windows and ignore the mouse wheel unless focused.
+* Fixed a stray, unstyled horizontal scrollbar in the Library/Favourites/History lists (rows were wider than the viewport).
 * **Fixed the bundled font licence:** `OFL.txt` previously belonged to a different font. It now carries the Hanken Grotesk copyright notice
   embedded in the font files plus the official OFL 1.1 text. Added `SHA256SUMS`, `THIRD_PARTY_NOTICES.md`, README credit, and an automated
   font/licence consistency check (script, tests and CI step).

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen, QWheelEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -63,7 +63,30 @@ class StudioButton(QPushButton):
 
 
 class ChevronCombo(QComboBox):
-    """QComboBox that paints its own drop-down chevron (QSS removes the native arrow)."""
+    """QComboBox that paints its own drop-down chevron (QSS removes the native arrow).
+
+    Responsive behaviour: the *preferred* width is unchanged (so the design looks the same
+    when there is room), but the *minimum* width is small so rows of controls can shrink on
+    narrow windows instead of forcing the page wider than the screen. Long entries then elide.
+    Mouse-wheel events are ignored unless the combo has focus, so scrolling a page with the
+    wheel never changes a setting by accident.
+    """
+
+    MIN_WIDTH = 150
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt API
+        hint = super().minimumSizeHint()
+        return QSize(min(hint.width(), self.MIN_WIDTH), hint.height())
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 - Qt API
+        if self.hasFocus():
+            super().wheelEvent(event)
+        else:
+            event.ignore()  # let the enclosing scroll area handle it
 
     def paintEvent(self, event: object) -> None:  # noqa: N802 - Qt API
         super().paintEvent(event)  # type: ignore[arg-type]

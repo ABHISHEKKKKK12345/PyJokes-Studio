@@ -22,6 +22,7 @@ Scope: the whole repository. GUI design, features and architecture were delibera
 | 10 | Medium (docs) | README/BUILDING called `libxcb-cursor0` "commonly required". **Measured:** without it the Linux app aborts at start-up (`ldd` shows the unresolved dependency; Qt prints a platform-plugin error). Also: Windows launcher has no console; `--onefile` text was vague. | Docs corrected; one-file command provided and clearly marked untested. | n/a (documentation) |
 | 11 | Low | Housekeeping: stray empty directories literally named `{core,gui,assets/` and `tests/{core,gui}` (from an early shell brace-expansion mistake); dead `_star_cache` attribute; two over-broad `except Exception` handlers. | Removed / narrowed (`PackageNotFoundError`). The remaining broad handlers are the logged last-resort crash dialog and `pyjokes` loading (wrapped as `CatalogError`). | n/a |
 | 12 | **High (legal/attribution)** | **Wrong font licence file.** `assets/fonts/OFL.txt` was the licence of a *different* font (Press Start 2P, "Copyright 2012 The Press Start 2P Project Authors") next to the four Hanken Grotesk files. It came byte-for-byte from the PyPI package `font-hanken-grotesk` 0.0.2, which I copied without reading; my earlier checks only confirmed the file *existed* in the wheel. Found by the project owner after the first audit. | Replaced with the official SIL OFL 1.1 text under the copyright line embedded in the font files themselves (`Copyright (c) 2018, Alfredo Marco Pradil (hello@hanken.co), with Font Name Hanken Grotesk.`). Added `SHA256SUMS`, `THIRD_PARTY_NOTICES.md` and a README credit. See "Font licensing correction" below. | `scripts/check_font_licence.py` + `tests/test_font_licensing.py` (21 tests) |
+| 13 | **High (usability)** | **Window clipped at the bottom.** Fixed 1240×800 window ignored the screen (839 px with title bar vs 824 px usable on 1920×1080 at 125 %); minimum size smaller than the pages need; nothing scrolled. Also a pre-existing stray horizontal scrollbar in the joke lists. | Screen-aware sizing (~90 %, centred, taskbar-aware, adaptive minimum), scroll containers for all pages and the sidebar, shrinkable combo boxes, list scrollbar off. See "Window sizing and responsive layout" below. | 521 geometry tests + 47 widget/scroll tests incl. negative controls |
 
 **Do the regression tests really catch the bugs?** They were run against the pre-audit source (git `HEAD`, plus two empty stub helpers
 so the new test modules could import): **60 failed, 1 error, 183 passed** of 244 regression cases. The passing ones cover behaviour
@@ -35,10 +36,10 @@ Environment: Linux x86-64 (Ubuntu 24.04 container, root), Qt `offscreen` platfor
 
 | Check | Result |
 |---|---|
-| pytest, Python 3.12.3 / 3.10.20 / 3.13.14 | **351 passed** each (original delivery: 87) |
-| Coverage (branch) | **97.20 %** on each version (gate: 90 %) |
-| `ruff format --check`, `ruff check` | clean, 41 files |
-| `mypy` strict | no issues, 24 source files |
+| pytest, Python 3.12.3 / 3.10.20 / 3.13.14 | **919 passed** each (original delivery: 87) |
+| Coverage (branch) | **97.30 %** on each version (gate: 90 %) |
+| `ruff format --check`, `ruff check` | clean, 45 files |
+| `mypy` strict | no issues, 26 source files |
 | `bandit -r src` | 0 issues, 2256 lines scanned |
 | Start-up / smoke test `python -m pyjokes_studio --self-test` | passed on 3.10, 3.12, 3.13 (8 languages, bundled font loaded) |
 | PyInstaller (3.12, Essentials-only venv) | built (155 MB); `assets/fonts` (4 `.otf`, `OFL.txt`, `SHA256SUMS`), `THIRD_PARTY_NOTICES.md` and `pyjokes` present in bundle; font-licence validator passes on the bundle's own copy; frozen `--self-test` exit 0 and `--version` exit 0 |
@@ -63,6 +64,35 @@ All three Python versions were re-run after the font-licence correction, so ever
 
 **Safeguards added:** `SHA256SUMS` (a font cannot be swapped or edited unnoticed), `scripts/check_font_licence.py` (embedded notice ↔ `OFL.txt` ↔ pinned official OFL text ↔ manifest ↔ README/notices), 21 regression tests, and a CI step in the `quality` job.
 
+### Window sizing and responsive layout (finding 13)
+
+**Reported symptom:** on a Windows laptop the bottom of the window was cut off at launch.
+
+**Root causes, measured (not guessed):**
+
+1. `MainWindow` used a hard-coded 1240×800 client size, ignoring the screen. With the title bar and borders (about 39 px) that needs 839 px of height. The usable height (taskbar already removed) is 824 px on a 1920×1080 laptop at 125 % scaling, 728 px on 1366×768 and 680 px on 1280×720 or 1920×1080 at 150 %, so the bottom was cut off by 15 px, 111 px and 159 px respectively.
+2. The explicit minimum size (980×640) was smaller than what the layouts need: the Settings page needs 699 px of height and the widest page (Library) needed 830 px of width (1058 px with the sidebar). Below that, Qt squeezes or clips instead of scrolling.
+3. Nothing could scroll, so any shortfall became clipping.
+
+**What changed (design, fonts and features untouched):**
+
+* `gui/geometry.py`: pure geometry maths. Initial size is about 90 % of the *available* area (capped at 1920×1200), centred, with the real title-bar/border margins subtracted so the whole frame stays on screen. The minimum adapts to the screen (never below 760×480 unless the screen itself is smaller) and is raised to the width the layout actually needs whenever the screen can hold it.
+* `gui/scroll.py` and `MainWindow`: every page and the sidebar live in a scroll area that keeps expanding to fill the viewport. A scrollbar appears only when the content's minimum size exceeds the viewport.
+* `MainWindow` follows screen changes, taskbar changes (`availableGeometryChanged`) and DPI changes. Dragging a window that already fits is never snapped back. Maximised windows are left alone.
+* Combo boxes keep their preferred width but can shrink on narrow windows, and ignore the mouse wheel unless focused (so scrolling a page cannot change a setting). Page minimum widths dropped from 770–830 px to 627–695 px.
+* A pre-existing bug found during verification: the Library/Favourites/History lists showed a stray horizontal scrollbar (white and unstyled in the original app), because rows were sized to the full width and ignored the vertical scrollbar. It is switched off, and a regression test fails without the fix.
+
+**Evidence (all executed on Linux with the offscreen renderer):**
+
+* 521 pure geometry tests (11 displays × 5 taskbar positions × 3 window-frame sizes, plus a ~3,000-size brute-force sweep): the frame is always inside the available area, centred, about 90 % when there is room, and the minimum never exceeds the screen.
+* Per-display window tests for 1280×720, 1366×768, 1920×1080 (100/125/150/200 %), 2560×1440 and top/left taskbars: every page and the sidebar at the initial size *and* at the smallest size are not squeezed, show a scrollbar exactly when they overflow, and the bottom is reachable. Plus maximise/restore, resize sweeps, moving to a smaller screen, taskbar changes, and four real Qt scale factors (1, 1.25, 1.5, 2) in subprocesses.
+* The detectors can fail: negative controls reproduce the original 1240×800 behaviour, a squeezed page, a hidden scrollbar, a needless scrollbar and a clipped sidebar, and each is reported.
+* Design preservation: the old code (git `33bba67`) and the new code were rendered under identical conditions at 1280×800. Discover (dark and light), Daily, Library and Settings are **pixel-identical (0 differing pixels)**. Favourites differs only by the removal of the stray scrollbar and the rows now fitting their column. All six committed README screenshots regenerate pixel-identical, and the capture script is now genuinely deterministic.
+* Honest note: my first "byte-identical across two runs" claim for the screenshot script was luck, not determinism. The script now seeds the RNG and pins the Discover joke.
+* Bandit caught two `assert` statements I introduced (stripped under `python -O`); replaced by an explicit check with a test.
+
+**Limits of this verification:** the Windows taskbar, title-bar size and display scaling were simulated (work areas, frame margins and Qt scale factors), not observed on a real Windows machine. The real frame margins come from `QWindow.frameMargins()`, which the code reads after creating the native window and re-checks after the first show; that call returns zeros on the offscreen platform used here, so its real-Windows values are untested.
+
 ### Not verified
 
 * **Windows 10/11, macOS (Intel and Apple Silicon):** nothing was run or built there.
@@ -70,6 +100,7 @@ All three Python versions were re-run after the font-licence correction, so ever
 * **Real display start-up:** only offscreen rendering was exercised. Screenshots come from the offscreen renderer.
 * PyInstaller on Windows/macOS, signing/notarisation, `--onefile`, other Linux distributions/glibc versions.
 * Windows-specific file-handle behaviour (finding 7) is fixed by reasoning and a Linux-verifiable proxy test.
+* **Window placement on a real Windows desktop** (finding 13): taskbar, title-bar thickness and 100/125/150/200 % scaling were simulated with injected work areas, frame margins and Qt scale factors on the offscreen platform. Nothing was observed on a real Windows machine.
 
 ### Residual risks and limitations (honest)
 

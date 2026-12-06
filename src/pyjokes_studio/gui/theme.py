@@ -179,11 +179,19 @@ QComboBox QAbstractItemView {{ background: {p.surface}; border: 1px solid {p.bor
 
 QListWidget {{ background: transparent; border: none; }}
 QListWidget::item {{ border: none; }}
+QScrollArea#PageScroll, QScrollArea#PageScroll > QWidget#qt_scrollarea_viewport {{
+    background: {p.bg}; border: none; }}
+QScrollArea#SidebarScroll, QScrollArea#SidebarScroll > QWidget#qt_scrollarea_viewport {{
+    background: transparent; border: none; }}
+QWidget#SidebarInner {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle:horizontal {{ background: {p.border}; border-radius: 4px; min-width: 30px; }}
+QScrollBar::handle:horizontal:hover {{ background: {p.muted}; }}
 QScrollBar::handle:vertical {{ background: {p.border}; border-radius: 4px; min-height: 30px; }}
 QScrollBar::handle:vertical:hover {{ background: {p.muted}; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{
-    background: none; height: 0; }}
+    background: none; height: 0; width: 0; }}
 QSplitter::handle {{ background: transparent; width: 14px; }}
 QFrame#Toast {{ background: {p.surface_alt}; border: 1px solid {p.border}; border-radius: 12px; }}
 QLabel#ToastText {{ font-weight: 600; }}
