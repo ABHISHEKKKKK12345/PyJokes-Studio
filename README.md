@@ -30,7 +30,7 @@ produced it, because that is the audience.
 | **Copy as code comment** | Copies a joke wrapped in `#`, `//`, `/* */`, `--`, `<!-- -->` or a Python docstring, ready to paste into source code. |
 | **Themes** | Dark, light, or follow the operating system. |
 | **Responsive window** | Opens at about 90 % of the available screen area (the taskbar is excluded), centred and fully on screen; the minimum size adapts to small displays; pages scroll only when they genuinely do not fit. Works at any display scaling (100 %, 125 %, 150 %, 200 %…). |
-| **Languages** | Every `pyjokes` language that contains jokes (8 with `pyjokes` 0.8.3: Čeština, Deutsch, English, Español, Italiano, Magyar, Polski, Русский). Categories: neutral and Chuck Norris. |
+| **Languages** | Every `pyjokes` language that contains jokes (13 with `pyjokes` 0.8.3, 1,000 jokes: Čeština, Deutsch, English, Español, Euskara, Français, Galego, Magyar, Italiano, Lietuvių, Polski, Русский, Svenska). Categories: neutral and Chuck Norris; five languages (Euskara, Français, Galego, Lietuvių, Svenska) have no Chuck Norris jokes, so that filter shows an empty state for them. |
 | **Keyboard** | `Ctrl+1…6` pages · `Ctrl+N` new joke · `Ctrl+D` favourite · `Ctrl+J` copy · `Ctrl+Shift+J` copy as comment. |
 
 ## Screenshots
@@ -138,8 +138,8 @@ installed from `pyproject.toml` (PySide6-Essentials 6.12.1, pyjokes 0.8.3):
 
 | Check | Result |
 |---|---|
-| `pytest` on **Python 3.10.20, 3.12.3 and 3.13.14** | 919 passed on each |
-| Branch coverage (`--cov`, threshold 90 %) | 97.30 % (identical on all three) |
+| `pytest` on **Python 3.10.20, 3.12.3 and 3.13.14** | 923 passed on each |
+| Branch coverage (`--cov`, threshold 90 %) | 97.39 % (identical on all three) |
 | `ruff format --check` / `ruff check` | clean (45 files) |
 | `mypy` (strict) | no issues in 26 source files |
 | `bandit -r src` | 0 issues |

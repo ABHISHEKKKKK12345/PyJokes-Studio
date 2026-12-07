@@ -40,7 +40,11 @@ def _pyjokes_loader(language: str, category: str) -> Sequence[str]:
         ) from exc
     try:
         return list(pyjokes.get_jokes(language=language, category=category))
-    except Exception as exc:  # pyjokes raises its own LanguageNotFound/CategoryNotFound
+    except pyjokes.exc.CategoryNotFoundError:
+        # Some languages (e.g. French, Swedish) have no "chuck" jokes: that is an empty
+        # category, not a broken language, so the language must stay usable.
+        return []
+    except Exception as exc:  # e.g. pyjokes' LanguageNotFoundError
         raise CatalogError(f"Could not load jokes for '{language}/{category}': {exc}") from exc
 
 

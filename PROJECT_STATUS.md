@@ -23,6 +23,7 @@ Scope: the whole repository. GUI design, features and architecture were delibera
 | 11 | Low | Housekeeping: stray empty directories literally named `{core,gui,assets/` and `tests/{core,gui}` (from an early shell brace-expansion mistake); dead `_star_cache` attribute; two over-broad `except Exception` handlers. | Removed / narrowed (`PackageNotFoundError`). The remaining broad handlers are the logged last-resort crash dialog and `pyjokes` loading (wrapped as `CatalogError`). | n/a |
 | 12 | **High (legal/attribution)** | **Wrong font licence file.** `assets/fonts/OFL.txt` was the licence of a *different* font (Press Start 2P, "Copyright 2012 The Press Start 2P Project Authors") next to the four Hanken Grotesk files. It came byte-for-byte from the PyPI package `font-hanken-grotesk` 0.0.2, which I copied without reading; my earlier checks only confirmed the file *existed* in the wheel. Found by the project owner after the first audit. | Replaced with the official SIL OFL 1.1 text under the copyright line embedded in the font files themselves (`Copyright (c) 2018, Alfredo Marco Pradil (hello@hanken.co), with Font Name Hanken Grotesk.`). Added `SHA256SUMS`, `THIRD_PARTY_NOTICES.md` and a README credit. See "Font licensing correction" below. | `scripts/check_font_licence.py` + `tests/test_font_licensing.py` (21 tests) |
 | 13 | **High (usability)** | **Window clipped at the bottom.** Fixed 1240×800 window ignored the screen (839 px with title bar vs 824 px usable on 1920×1080 at 125 %); minimum size smaller than the pages need; nothing scrolled. Also a pre-existing stray horizontal scrollbar in the joke lists. | Screen-aware sizing (~90 %, centred, taskbar-aware, adaptive minimum), scroll containers for all pages and the sidebar, shrinkable combo boxes, list scrollbar off. See "Window sizing and responsive layout" below. | 521 geometry tests + 47 widget/scroll tests incl. negative controls |
+| 14 | **Medium (functional, found by the final verification audit)** | **Five languages silently hidden.** `pyjokes` ships Euskara (5 jokes), Français (26), Galego (14), Lietuvių (30) and Svenska (41) with only a `neutral` category. The loader turned the missing `chuck` category into a hard error, so each whole language was dropped: 116 real jokes unreachable, while the README promised "every language that contains jokes". Found by comparing Library results with `pyjokes` read directly (app 884 jokes vs 1,000). | `_pyjokes_loader` returns an empty list for `CategoryNotFoundError` only; unknown languages and all other errors still raise `CatalogError`. The app now offers 13 languages / 1,000 jokes. All six README screenshots stay pixel-identical (0 differing pixels). | 3 tests (fail without the fix, pass with it) |
 
 **Do the regression tests really catch the bugs?** They were run against the pre-audit source (git `HEAD`, plus two empty stub helpers
 so the new test modules could import): **60 failed, 1 error, 183 passed** of 244 regression cases. The passing ones cover behaviour
@@ -36,12 +37,12 @@ Environment: Linux x86-64 (Ubuntu 24.04 container, root), Qt `offscreen` platfor
 
 | Check | Result |
 |---|---|
-| pytest, Python 3.12.3 / 3.10.20 / 3.13.14 | **919 passed** each (original delivery: 87) |
-| Coverage (branch) | **97.30 %** on each version (gate: 90 %) |
+| pytest, Python 3.12.3 / 3.10.20 / 3.13.14 | **923 passed** each (original delivery: 87) |
+| Coverage (branch) | **97.39 %** on each version (gate: 90 %) |
 | `ruff format --check`, `ruff check` | clean, 45 files |
 | `mypy` strict | no issues, 26 source files |
 | `bandit -r src` | 0 issues, 2256 lines scanned |
-| Start-up / smoke test `python -m pyjokes_studio --self-test` | passed on 3.10, 3.12, 3.13 (8 languages, bundled font loaded) |
+| Start-up / smoke test `python -m pyjokes_studio --self-test` | passed on 3.10, 3.12, 3.13 (13 languages, bundled font loaded) |
 | PyInstaller (3.12, Essentials-only venv) | built (155 MB); `assets/fonts` (4 `.otf`, `OFL.txt`, `SHA256SUMS`), `THIRD_PARTY_NOTICES.md` and `pyjokes` present in bundle; font-licence validator passes on the bundle's own copy; frozen `--self-test` exit 0 and `--version` exit 0 |
 | `actionlint` 1.7.12 | both workflows pass |
 | `python -m build` (wheel + sdist), rebuilt after the correction | built; wheel (36 files) and sdist (68 files) contain the corrected `OFL.txt` (line 1 = Alfredo Marco Pradil notice, 0 mentions of the other font), `SHA256SUMS`, `THIRD_PARTY_NOTICES.md`, 4 fonts byte-identical to the repository; validator passes on both extracted packages; wheel `dist-info` has `LICENSE`; no caches/tests in wheel; wheel installed into a pristine venv: launcher and `python -m` `--self-test` both exit 0 |
@@ -93,6 +94,16 @@ All three Python versions were re-run after the font-licence correction, so ever
 
 **Limits of this verification:** the Windows taskbar, title-bar size and display scaling were simulated (work areas, frame margins and Qt scale factors), not observed on a real Windows machine. The real frame margins come from `QWindow.frameMargins()`, which the code reads after creating the native window and re-checks after the first show; that call returns zeros on the offscreen platform used here, so its real-Windows values are untested.
 
+### Final verification audit (functional end-to-end, finding 14)
+
+Run against an extracted copy of the release ZIP, driving the **real** `pyjokes_studio.app.main()` start-up path with Qt test events (offscreen), in a fresh profile and then two restarts of the same profile:
+
+* 65 checks, 0 failed, 0 unhandled exceptions, and a log with 0 warnings/criticals. Covered: all navigation buttons, Discover (new/previous/forward, favourite star, copy, copy-as-comment and style change, every language × category combination), Library search compared with a brute-force search over `pyjokes` read directly (10 query/filter cases), Daily (determinism, date changes, stat tiles), Favourites (add/remove, all four export formats re-parsed, dialog filter picks the extension), History (order, count, filter, clear), Settings (written immediately, applied live, folder/LinkedIn buttons).
+* Restart persistence: settings, favourites and history survived two restarts; cleared history and removed favourites stayed cleared. Direct SQLite inspection: `integrity_check` = `ok`, `user_version` = 1, no stray or quarantined files.
+* Eight broken-environment scenarios (corrupt and binary settings, corrupt database, locked database, empty catalogue, `pyjokes` missing, partial catalogue, unusable log folder) each ended gracefully: defaults restored, database quarantined and recreated, **a locked database left byte-for-byte untouched**, clear error message and exit code 1 where the app cannot start.
+* The comparison with `pyjokes` ground truth is what exposed finding 14 (884 vs 1,000 jokes). Keyboard shortcuts are verified to be registered; their delivery through key events could not be exercised on the offscreen platform.
+* Not testable here: a read-only data folder (the sandbox runs as root, which ignores file permissions) and real mouse/keyboard interaction on a real display.
+
 ### Not verified
 
 * **Windows 10/11, macOS (Intel and Apple Silicon):** nothing was run or built there.
@@ -108,6 +119,6 @@ All three Python versions were re-run after the font-licence correction, so ever
 * Coverage is 97 %, not 100 %. Lowest: `app.py` 89 % (last-resort dialog branches), `theme.py` 92 %, `state.py` 93 %. `__main__.py` is excluded from coverage (3 lines); two `# pragma: no cover` guards exist (no clipboard; non-widget `QApplication`).
 * `Joke.create` would fail on text containing lone surrogates. That cannot come from `pyjokes` or from any text field in the app, so it was left alone.
 * On Linux X11 the app needs `libxcb-cursor0`; the failure happens inside Qt, before Python, so the app cannot show a friendlier message.
-* Only 8 of the 13 languages declared by `pyjokes` 0.8.3 contain jokes; the app offers those 8.
+* Five of the 13 `pyjokes` 0.8.3 languages (Euskara, Français, Galego, Lietuvių, Svenska) have no Chuck Norris jokes; choosing that filter for them shows the normal empty state: a clear message in the card plus a red "No jokes match the current filters." toast, and an `ERROR` entry with traceback in the log. Graceful, but blunt wording/severity for what is a normal filter choice.
 * Release builds are unsigned. Redistributing Qt binaries carries LGPL obligations (see README).
 * Git commits use a placeholder author e-mail (`noreply@example.invalid`); set your own before publishing history.

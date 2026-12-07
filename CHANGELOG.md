@@ -15,6 +15,8 @@ Hardening from the final audit (see PROJECT_STATUS.md):
 * `--self-test` now verifies bundled resources and releases the log file before cleanup (Windows-safe).
 * CI: reliable Windows smoke test, least-privilege permissions, timeouts, tar.gz build artifacts.
 * Documented the Linux `libxcb-cursor0` requirement.
+* Fixed five languages being hidden: Euskara, Français, Galego, Lietuvių and Svenska (116 jokes) ship only "neutral" jokes in `pyjokes`, and a missing
+  category was treated as a broken language. The app now offers all 13 languages / 1,000 jokes. Found by the final verification audit.
 * **Responsive window sizing:** the window now opens at about 90 % of the screen's available area (taskbar excluded), centred and
   fully on screen, instead of a fixed 1240×800 that overflowed laptop screens (for example 1920×1080 at 125 % scaling). The minimum size
   adapts to the screen. Every page and the sidebar scroll only when their content genuinely does not fit, so nothing is clipped at any

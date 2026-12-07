@@ -148,3 +148,33 @@ def test_unopenable_database_is_a_clean_fatal_error(qapp, monkeypatch, capsys):
     monkeypatch.setattr(QMessageBox, "critical", lambda *a: None)
     assert app_mod.main(["--self-test"]) == 1
     assert "locked" in capsys.readouterr().err
+
+
+def test_every_pyjokes_language_is_selectable_and_empty_category_is_graceful(
+    qtbot, paths, store, qapp
+):
+    """Discover offers all 13 languages; one without Chuck Norris jokes shows an empty state."""
+    import random
+
+    from pyjokes_studio.core.catalog import JokeCatalog
+
+    real_state = AppState(JokeCatalog(), store, SettingsStore(paths.settings_file), Settings())
+    window = MainWindow(real_state, paths, load_fonts(), mono_family())
+    qtbot.addWidget(window)
+    window.show()
+    page = window.pages["discover"]
+    page._rng = random.Random(3)  # noqa: SLF001
+    codes = [page.language_combo.itemData(i) for i in range(page.language_combo.count())]
+    assert codes == ["cs", "de", "en", "es", "eu", "fr", "gl", "hu", "it", "lt", "pl", "ru", "sv"]
+    for code, category in (("fr", "all"), ("fr", "neutral"), ("sv", "all")):
+        for combo, value in ((page.language_combo, code), (page.category_combo, category)):
+            idx = combo.findData(value)
+            combo.setCurrentIndex(idx)
+            combo.activated.emit(idx)
+        joke = page.view.joke()
+        assert joke is not None and joke.language == code and joke.category == "neutral"
+    idx = page.category_combo.findData("chuck")  # French has no Chuck Norris jokes
+    page.category_combo.setCurrentIndex(idx)
+    page.category_combo.activated.emit(idx)
+    assert page.view.joke() is None
+    assert "No jokes match" in page.view.text.text()

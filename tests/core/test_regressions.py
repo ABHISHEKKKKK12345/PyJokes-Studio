@@ -219,3 +219,62 @@ def test_shutdown_logging_releases_the_log_file(tmp_path):
     log_file.unlink()  # would fail on Windows if the handler still held it open
     shutdown_logging()  # idempotent
     assert logging.getLogger("pyjokes_studio").handlers == []
+
+
+# ----------------------------------------------- languages with a missing category (final audit)
+def test_languages_without_a_chuck_category_are_not_hidden():
+    """Regression: pyjokes 0.8.3 ships French, Swedish, Basque, Galician and Lithuanian with only
+    'neutral' jokes. A missing category used to make the whole language unavailable (116 jokes)."""
+    import pyjokes
+
+    from pyjokes_studio.core.catalog import LANGUAGE_NAMES, JokeCatalog
+
+    catalog = JokeCatalog()
+    offered = {lang.code: lang.count for lang in catalog.languages()}
+    expected: dict[str, int] = {}
+    for code in LANGUAGE_NAMES:  # independent ground truth read straight from pyjokes
+        texts: set[str] = set()
+        for category in ("neutral", "chuck"):
+            try:
+                texts |= {
+                    t.strip()
+                    for t in pyjokes.get_jokes(language=code, category=category)
+                    if t.strip()
+                }
+            except pyjokes.exc.CategoryNotFoundError:
+                continue
+        if texts:
+            expected[code] = len(texts)
+    assert offered == expected
+    for code in ("eu", "fr", "gl", "lt", "sv"):
+        assert code in offered, code
+        assert catalog.jokes(code, "chuck") == ()  # empty, not an error
+        assert len(catalog.jokes(code, "neutral")) == offered[code] == len(catalog.jokes(code))
+
+
+def test_loader_treats_missing_category_as_empty_but_other_errors_as_errors():
+    from pyjokes_studio.core.catalog import _pyjokes_loader
+    from pyjokes_studio.core.errors import CatalogError
+
+    assert _pyjokes_loader("fr", "chuck") == []
+    assert len(_pyjokes_loader("fr", "neutral")) == 26
+    with pytest.raises(CatalogError, match="xx"):
+        _pyjokes_loader("xx", "neutral")  # unknown language is still an error
+
+
+def test_a_language_that_genuinely_fails_to_load_is_skipped_not_fatal():
+    """With real data no language fails any more, so cover the defensive path explicitly."""
+    from pyjokes_studio.core.catalog import JokeCatalog
+    from pyjokes_studio.core.errors import CatalogError
+
+    def loader(language: str, category: str) -> list[str]:
+        if language == "fr":
+            raise CatalogError("simulated broken language")
+        return [f"{language}-{category}-joke"] if language in {"en", "de"} else []
+
+    catalog = JokeCatalog(loader=loader)
+    assert [lang.code for lang in catalog.languages()] == ["de", "en"]  # fr skipped, others kept
+    joke = catalog.jokes("en")[0]
+    assert catalog.get(joke.id) == joke  # index building tolerates the failing language
+    with pytest.raises(CatalogError, match="simulated"):
+        catalog.jokes("fr")
