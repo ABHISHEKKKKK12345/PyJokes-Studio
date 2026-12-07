@@ -77,7 +77,7 @@ All three Python versions were re-run after the font-licence correction, so ever
 
 **What changed (design, fonts and features untouched):**
 
-* `gui/geometry.py`: pure geometry maths. Initial size is about 90 % of the *available* area (capped at 1920×1200), centred, with the real title-bar/border margins subtracted so the whole frame stays on screen. The minimum adapts to the screen (never below 760×480 unless the screen itself is smaller) and is raised to the width the layout actually needs whenever the screen can hold it.
+* `gui/geometry.py`: pure geometry maths. Initial size is about 90 % of the *available* area (capped at 1920×1200), centred, with the real title-bar/border margins subtracted so the whole frame stays on screen. The minimum adapts to the screen (never below 760×480 unless the screen itself is smaller) and is raised to the width the layout needs, measured when the window is built, if the screen can hold it (see the limitation below: that measurement is about 46 px optimistic for the Library, Favourites and History pages).
 * `gui/scroll.py` and `MainWindow`: every page and the sidebar live in a scroll area that keeps expanding to fill the viewport. A scrollbar appears only when the content's minimum size exceeds the viewport.
 * `MainWindow` follows screen changes, taskbar changes (`availableGeometryChanged`) and DPI changes. Dragging a window that already fits is never snapped back. Maximised windows are left alone.
 * Combo boxes keep their preferred width but can shrink on narrow windows, and ignore the mouse wheel unless focused (so scrolling a page cannot change a setting). Page minimum widths dropped from 770–830 px to 627–695 px.
@@ -115,6 +115,9 @@ Run against an extracted copy of the release ZIP, driving the **real** `pyjokes_
 
 ### Residual risks and limitations (honest)
 
+* **Horizontal scrollbar on very small work areas.** At start-up the window measures page minimum widths before the Library/Favourites/History lists are populated (649 px); afterwards those pages need 695 px. On work areas narrower than about 953 logical px (for example 1920×1080 at 200 % or 1366×768 at 150 %) those three pages therefore show a horizontal scrollbar (about 46 px of overflow). Nothing is clipped and everything stays reachable; there is no horizontal scrolling at 100 %, 125 % or 1920×1080 at 150 %.
+* **Binary releases need extra licence files.** The PyInstaller bundle ships `pyjokes`' licence and the Hanken Grotesk OFL, and `THIRD_PARTY_NOTICES.md` names the other licences, but the bundle does not contain the full licence texts of `platformdirs` (MIT) or PySide6/Qt (LGPL). Add them before distributing binaries. The source release is unaffected.
+* Package metadata has no `Project-URL` (the repository URL is a publishing task) and the classifier says `Development Status :: 4 - Beta` for version 1.0.0; change either if you wish.
 * Two copies of the app can run against the same data folder. SQLite serialises writes, so the worst case is an error toast, and (since finding 2) a locked database is never discarded. There is no single-instance lock.
 * Coverage is 97 %, not 100 %. Lowest: `app.py` 89 % (last-resort dialog branches), `theme.py` 92 %, `state.py` 93 %. `__main__.py` is excluded from coverage (3 lines); two `# pragma: no cover` guards exist (no clipboard; non-widget `QApplication`).
 * `Joke.create` would fail on text containing lone surrogates. That cannot come from `pyjokes` or from any text field in the app, so it was left alone.

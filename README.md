@@ -89,6 +89,7 @@ src/pyjokes_studio/
 ├── core/                 # no Qt imports: fully unit-testable
 │   ├── catalog.py        # adapter over pyjokes: caching, search, random, daily pick
 │   ├── storage.py        # SQLite repository (favourites, history, stats); self-heals corrupt DBs
+│   ├── models.py         # immutable Joke / Language / Stats dataclasses, stable joke ids
 │   ├── settings.py       # validated JSON settings, atomic writes
 │   ├── export.py         # JSON / CSV / Markdown / text
 │   ├── comment.py        # joke → source-code comment
@@ -100,10 +101,13 @@ src/pyjokes_studio/
 │   ├── theme.py          # palettes, bundled font loading, stylesheet
 │   ├── icons.py          # painter-drawn icons: no image assets, any theme colour
 │   ├── widgets.py        # JokeView, StudioButton, Toast, StatTile, …
-│   ├── main_window.py    # sidebar, shortcuts, toasts, theming
+│   ├── main_window.py    # sidebar, shortcuts, toasts, theming, screen-aware placement
+│   ├── geometry.py       # pure window-size/position maths (no Qt types), unit-tested for any screen
+│   ├── scroll.py         # ScrollPage: scrolls a page or the sidebar only when it does not fit
 │   └── pages/            # discover, daily, browser (library/favourites/history), settings
 ├── assets/fonts/         # Hanken Grotesk (SIL OFL 1.1) + OFL.txt + SHA256SUMS
-└── app.py                # bootstrap, error boundary, CLI
+├── app.py                # bootstrap, error boundary, CLI
+└── __main__.py           # python -m pyjokes_studio
 ```
 
 Design decisions: **PySide6** gives a genuinely native-feeling, themable, cross-platform GUI with no web runtime;
