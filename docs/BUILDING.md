@@ -6,8 +6,8 @@ Its only runtime dependencies are `PySide6-Essentials`, `pyjokes` and `platformd
 ## Run from source
 
 ```bash
-git clone <repository-url> pyjokes-studio
-cd pyjokes-studio
+git clone https://github.com/ABHISHEKKKK12345/PyJokes-Studio.git
+cd PyJokes-Studio
 python -m venv .venv
 source .venv/bin/activate          # Windows (PowerShell): .venv\Scripts\Activate.ps1
 pip install -e .

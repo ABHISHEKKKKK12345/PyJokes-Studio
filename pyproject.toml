@@ -9,7 +9,7 @@ description = "A polished desktop companion for the pyjokes library: discover, s
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Abhishek Srivastava" }]
+authors = [{ name = "Abhishek Srivastava", email = "abhishek.hope01@gmail.com" }]
 keywords = ["pyjokes", "jokes", "humour", "pyside6", "qt", "desktop"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -27,6 +27,12 @@ dependencies = [
     "pyjokes>=0.8.3",
     "platformdirs>=3.10",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ABHISHEKKKK12345/PyJokes-Studio"
+Repository = "https://github.com/ABHISHEKKKK12345/PyJokes-Studio"
+Issues = "https://github.com/ABHISHEKKKK12345/PyJokes-Studio/issues"
+Changelog = "https://github.com/ABHISHEKKKK12345/PyJokes-Studio/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = [
