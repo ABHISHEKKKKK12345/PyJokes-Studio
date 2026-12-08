@@ -5,7 +5,7 @@
   <img src="docs/screenshots/discover-dark.png" alt="PyJokes Studio: Discover page, dark theme" width="880">
 </p>
 
-> **Owner & maintainer:** [Abhishek Srivastava](https://www.linkedin.com/in/abhishek-srivastava-1538461b1) · **Licence:** MIT · **Repository:** [ABHISHEKKKK12345/PyJokes-Studio](https://github.com/ABHISHEKKKK12345/PyJokes-Studio)
+> **Owner & maintainer:** [Abhishek Srivastava](https://www.linkedin.com/in/abhishek-srivastava-1538461b1) · **Licence:** MIT · **Repository:** [ABHISHEKKKKK12345/PyJokes-Studio](https://github.com/ABHISHEKKKKK12345/PyJokes-Studio)
 
 ---
 
@@ -50,7 +50,7 @@ All images below are real renders of the running application (captured headlessl
 Requires **Python 3.10+**.
 
 ```bash
-git clone https://github.com/ABHISHEKKKK12345/PyJokes-Studio.git
+git clone https://github.com/ABHISHEKKKKK12345/PyJokes-Studio.git
 cd PyJokes-Studio
 python -m venv .venv
 source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
@@ -162,7 +162,7 @@ installed from `pyproject.toml` (PySide6-Essentials 6.12.1, pyjokes 0.8.3):
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and pull requests are welcome: [open an issue](https://github.com/ABHISHEKKKK12345/PyJokes-Studio/issues).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and pull requests are welcome: [open an issue](https://github.com/ABHISHEKKKKK12345/PyJokes-Studio/issues).
 
 ## Licence & credits
 
@@ -177,5 +177,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and pull requests are welcom
 ## Maintainer
 
 **Abhishek Srivastava**: project owner and maintainer
-GitHub: <https://github.com/ABHISHEKKKK12345>
+GitHub: <https://github.com/ABHISHEKKKKK12345>
 LinkedIn: <https://www.linkedin.com/in/abhishek-srivastava-1538461b1>
